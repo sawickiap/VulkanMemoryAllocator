@@ -4493,9 +4493,18 @@ T* VmaAllocateArray(const VkAllocationCallbacks* pAllocationCallbacks, size_t co
     return (T*)VmaMalloc(pAllocationCallbacks, sizeof(T) * count, VMA_ALIGN_OF(T));
 }
 
+template<typename T>
+T* VmaNewArray(const VkAllocationCallbacks* pAllocationCallbacks, size_t count)
+{
+    T* const ptr = VmaAllocateArray<T>(pAllocationCallbacks, count);
+    for (size_t i = 0; i < count; ++i)
+        ::new(static_cast<void*>(ptr + i)) T;
+    return ptr;
+}
+
 #define vma_new(allocator, type)   new(VmaAllocate<type>(allocator))(type)
 
-#define vma_new_array(allocator, type, count)   new(VmaAllocateArray<type>((allocator), (count)))(type)
+#define vma_new_array(allocator, type, count)   VmaNewArray<type>((allocator), (count))
 
 template<typename T>
 void vma_delete(const VkAllocationCallbacks* pAllocationCallbacks, T* ptr)
@@ -11035,6 +11044,12 @@ template<typename T>
 T* VmaAllocateArray(VmaAllocator hAllocator, size_t count)
 {
     return (T*)VmaMalloc(hAllocator, sizeof(T) * count, VMA_ALIGN_OF(T));
+}
+
+template<typename T>
+T* VmaNewArray(VmaAllocator hAllocator, size_t count)
+{
+    return VmaNewArray<T>(hAllocator->GetAllocationCallbacks(), count);
 }
 
 template<typename T>
