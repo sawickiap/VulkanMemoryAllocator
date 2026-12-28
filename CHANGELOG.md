@@ -1,9 +1,10 @@
 # 3.5.1 (TBD)
 
-- Fixed bugs in statistics calculation of virtual blocks (#553, #554).
-- Fixed a bug that could trigger an assertion in `VmaDeviceMemoryBlock::Destroy` when `VMA_DEBUG_MARGIN` was enabled (#276).
 - Fixed compilation with Windows Clang (`clang-cl.exe`) (#556).
-- Other fixes and improvements.
+- Fixed a bug that could trigger an assertion in `VmaDeviceMemoryBlock::Destroy` when `VMA_DEBUG_MARGIN` was enabled (#276).
+- Fixed bugs in statistics calculation of virtual blocks (#553, #554).
+- Fixed bugs in defragmentation, including #441, #558.
+- Other fixes and improvements, including #539, #559.
 
 # 3.5.0 (2026-10-26)
 

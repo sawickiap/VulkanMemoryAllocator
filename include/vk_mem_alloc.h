@@ -10312,6 +10312,7 @@ private:
     // Max number of allocations to ignore due to size constraints before ending single pass
     static constexpr uint8_t MAX_ALLOCS_TO_IGNORE = 16;
     enum class CounterStatus { Pass, Ignore, End };
+    enum class MoveResult { NoMoves, Moved, EndPass };
 
     struct FragmentedBlock
     {
@@ -10375,7 +10376,7 @@ private:
     bool ComputeDefragmentation_Extensive(VmaBlockVector& vector, size_t index);
 
     static void UpdateVectorStatistics(VmaBlockVector& vector, StateBalanced& state);
-    bool MoveDataToFreeBlocks(VmaSuballocationType currentType,
+    MoveResult MoveDataToFreeBlocks(VmaSuballocationType currentType,
         VmaBlockVector& vector, size_t firstFreeBlock,
         bool& texturePresent, bool& bufferPresent, bool& otherPresent);
 };
@@ -13191,8 +13192,11 @@ bool VmaDefragmentationContext_T::ComputeDefragmentation_Extensive(VmaBlockVecto
     }
     case StateExtensive::Operation::MoveTextures:
     {
-        if (MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_IMAGE_OPTIMAL, vector,
-            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent))
+        const MoveResult result = MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_IMAGE_OPTIMAL, vector,
+            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent);
+        if (result == MoveResult::EndPass)
+            return true;
+        if (result == MoveResult::NoMoves)
         {
             if (texturePresent)
             {
@@ -13217,8 +13221,11 @@ bool VmaDefragmentationContext_T::ComputeDefragmentation_Extensive(VmaBlockVecto
     }
     case StateExtensive::Operation::MoveBuffers:
     {
-        if (MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_BUFFER, vector,
-            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent))
+        const MoveResult result = MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_BUFFER, vector,
+            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent);
+        if (result == MoveResult::EndPass)
+            return true;
+        if (result == MoveResult::NoMoves)
         {
             if (bufferPresent)
             {
@@ -13242,8 +13249,11 @@ bool VmaDefragmentationContext_T::ComputeDefragmentation_Extensive(VmaBlockVecto
     }
     case StateExtensive::Operation::MoveAll:
     {
-        if (MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_FREE, vector,
-            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent))
+        const MoveResult result = MoveDataToFreeBlocks(VMA_SUBALLOCATION_TYPE_FREE, vector,
+            vectorState.firstFreeBlock, texturePresent, bufferPresent, otherPresent);
+        if (result == MoveResult::EndPass)
+            return true;
+        if (result == MoveResult::NoMoves)
         {
             if (otherPresent)
             {
@@ -13297,7 +13307,7 @@ void VmaDefragmentationContext_T::UpdateVectorStatistics(VmaBlockVector& vector,
     state.avgFreeSize /= freeCount;
 }
 
-bool VmaDefragmentationContext_T::MoveDataToFreeBlocks(VmaSuballocationType currentType,
+VmaDefragmentationContext_T::MoveResult VmaDefragmentationContext_T::MoveDataToFreeBlocks(VmaSuballocationType currentType,
     VmaBlockVector& vector, size_t firstFreeBlock,
     bool& texturePresent, bool& bufferPresent, bool& otherPresent)
 {
@@ -13320,7 +13330,7 @@ bool VmaDefragmentationContext_T::MoveDataToFreeBlocks(VmaSuballocationType curr
             case CounterStatus::Ignore:
                 continue;
             case CounterStatus::End:
-                return true;
+                return MoveResult::EndPass;
             case CounterStatus::Pass:
                 break;
             default:
@@ -13332,7 +13342,7 @@ bool VmaDefragmentationContext_T::MoveDataToFreeBlocks(VmaSuballocationType curr
             {
                 // Try to fit allocation into free blocks
                 if (AllocInOtherBlock(firstFreeBlock, vector.GetBlockCount(), moveData, vector))
-                    return false;
+                    return MoveResult::EndPass;
             }
 
             if (!VmaIsBufferImageGranularityConflict(moveData.type, VMA_SUBALLOCATION_TYPE_IMAGE_OPTIMAL))
@@ -13343,7 +13353,7 @@ bool VmaDefragmentationContext_T::MoveDataToFreeBlocks(VmaSuballocationType curr
                 otherPresent = true;
         }
     }
-    return prevMoveCount == m_Moves.size();
+    return prevMoveCount == m_Moves.size() ? MoveResult::NoMoves : MoveResult::Moved;
 }
 #endif // _VMA_DEFRAGMENTATION_CONTEXT_FUNCTIONS
 
